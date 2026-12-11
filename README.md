@@ -1,5 +1,7 @@
 # VertexED
 
+[Computational overview and recorded source provenance](COMPUTATIONAL_GUIDE.md)
+
 VertexED is a private-beta exam-prep workspace for planning, focused study, generated practice, evidence-linked answer review, notes, flashcards, and tutoring.
 
 ## Overview
