@@ -71,10 +71,14 @@ test('nested board-style provider wrappers reserve one operation and dispatch on
 });
 test('usage view is owner scoped, finite, and exposes prior-day unresolved capacity', async () => {
   const row = { observed_at: '2026-10-16T12:00:00Z', period_start: '2026-10-16T00:00:00Z', resets_at: '2026-10-17T00:00:00Z', account_limit_microusd: 1_000_000, account_used_microusd: 10, account_reserved_microusd: 100, account_remaining_microusd: 999890, account_active_count: 2, account_carried_reserved_microusd: 200, account_uncertain_count: 1, account_capacity_blocked: true, project_available: false, private_project_used: 999 };
-  const output = await readAiUsage(AI_USER, async (_name, args) => { assert.equal(args.p_user_id, AI_USER); return row; });
+  const now = Date.parse(row.observed_at);
+  const output = await readAiUsage(AI_USER, async (_name, args) => { assert.equal(args.p_user_id, AI_USER); return row; }, now);
   assert.equal(output.account.carriedReservedMicros, 200); assert.deepEqual(output.project, { available: false });
   assert.equal(output.concurrency.accountBlocked, true);
-  for (const patch of [{ account_remaining_microusd: Infinity }, { account_capacity_blocked: false }, { account_carried_reserved_microusd: undefined }, { account_uncertain_count: 3 }, { resets_at: row.period_start }]) await assert.rejects(readAiUsage(AI_USER, async () => ({ ...row, ...patch })), { code: 'AI_USAGE_UNAVAILABLE' });
+  for (const patch of [{ account_remaining_microusd: Infinity }, { account_capacity_blocked: false }, { account_carried_reserved_microusd: undefined }, { account_uncertain_count: 3 }, { resets_at: row.period_start }]) await assert.rejects(readAiUsage(AI_USER, async () => ({ ...row, ...patch }), now), { code: 'AI_USAGE_UNAVAILABLE' });
+  let expiredRpcCalls = 0;
+  await assert.rejects(readAiUsage(AI_USER, async () => { expiredRpcCalls++; return row; }, Date.parse('2026-10-23T00:00:00Z')), { code: 'AI_USAGE_UNAVAILABLE' });
+  assert.equal(expiredRpcCalls, 0, 'expired pricing policy must reject before calling the usage RPC');
 });
 
 test('simultaneous duplicate operations accept only one provider dispatch from atomic admission replies', async () => {
